@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GridWar - Tactical Strategy</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a1a, #2d2d2d);
+            font-family: 'Courier New', monospace;
+            color: #00ff41;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .game-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .left-panel {
+            width: 250px;
+            background: rgba(0, 0, 0, 0.8);
+            border-right: 2px solid #00ff41;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .game-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .right-panel {
+            width: 200px;
+            background: rgba(0, 0, 0, 0.8);
+            border-left: 2px solid #00ff41;
+            padding: 10px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 50px);
+            grid-template-rows: repeat(8, 50px);
+            gap: 1px;
+            background: #333;
+            border: 3px solid #00ff41;
+            margin: 20px;
+        }
+
+        .tile {
+            width: 50px;
+            height: 50px;
+            background: #222;
+            border: 1px solid #444;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .tile:hover {
+            background: #333;
+        }
+
+        .tile.core-p1 {
+            background: #004400;
+            border: 2px solid #00ff41;
+        }
+
+        .tile.core-p2 {
+            background: #440000;
+            border: 2px solid #ff4141;
+        }
+
+        .tile.fog {
+            background: #111;
+            color: transparent;
+        }
+
+        .tile.selected {
+            background: #006600 !important;
+            box-shadow: 0 0 10px #00ff41;
+        }
+
+        .tile.possible-move {
+            background: #333300 !important;
+            border-color: #ffff41;
+        }
+
+        .unit {
+            width: 35px;
+            height: 35px;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 10px;
+            border: 2px solid;
+        }
+
+        .unit.p1 {
+            background: #003300;
+            border-color: #00ff41;
+            color: #00ff41;
+        }
+
+        .unit.p2 {
+            background: #330000;
+            border-color: #ff4141;
+            color: #ff4141;
+        }
+
+        .scout { font-size: 8px; }
+        .tank { font-weight: 900; }
+        .sniper { font-style: italic; }
+        .support { text-decoration: underline; }
+
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .menu-title {
+            font-size: 3em;
+            margin-bottom: 40px;
+            text-shadow: 0 0 20px #00ff41;
+        }
+
+        .menu-button {
+            background: transparent;
+            border: 2px solid #00ff41;
+            color: #00ff41;
+            padding: 15px 30px;
+            margin: 10px;
+            font-family: inherit;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 200px;
+        }
+
+        .menu-button:hover {
+            background: #00ff41;
+            color: #000;
+        }
+
+        .status-panel {
+            margin-bottom: 20px;
+        }
+
+        .energy-bar {
+            width: 100%;
+            height: 20px;
+            background: #333;
+            border: 1px solid #00ff41;
+            margin: 5px 0;
+        }
+
+        .energy-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff41, #00aa22);
+            transition: width 0.3s;
+        }
+
+        .unit-button {
+            width: 100%;
+            background: transparent;
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            padding: 8px;
+            margin: 2px 0;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .unit-button:hover:not(:disabled) {
+            background: #001100;
+        }
+
+        .unit-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .game-log {
+            height: 200px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ff41;
+            padding: 10px;
+            font-size: 12px;
+        }
+
+        .connection-input {
+            background: transparent;
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            padding: 10px;
+            margin: 5px;
+            font-family: inherit;
+            width: 300px;
+        }
+
+        .connection-status {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #00ff41;
+        }
+
+        @media (max-width: 768px) {
+            .game-container {
+                flex-direction: column;
+            }
+            
+            .left-panel, .right-panel {
+                width: 100%;
+                height: auto;
+                border: none;
+                border-top: 1px solid #00ff41;
+                padding: 5px;
+            }
+            
+            .left-panel {
+                order: 2;
+            }
+            
+            .right-panel {
+                order: 3;
+            }
+            
+            .game-area {
+                order: 1;
+                height: 60vh;
+            }
+            
+            .game-board {
+                grid-template-columns: repeat(8, 35px);
+                grid-template-rows: repeat(8, 35px);
+                margin: 10px;
+            }
+            
+            .tile {
+                width: 35px;
+                height: 35px;
+            }
+            
+            .unit {
+                width: 25px;
+                height: 25px;
+                font-size: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="menu-screen" id="menuScreen">
+            <div class="menu-title">GRIDWAR</div>
+            <button class="menu-button" onclick="showMultiplayerMenu()">MULTIPLAYER</button>
+            <button class="menu-button" onclick="showRules()">RULES</button>
+            
+            <div id="multiplayerMenu" style="display: none;">
+                <input type="text" class="connection-input" id="roomCode" placeholder="Enter Room Code">
+                <br>
+                <button class="menu-button" onclick="createRoom()">CREATE ROOM</button>
+                <button class="menu-button" onclick="joinRoom()">JOIN ROOM</button>
+                <button class="menu-button" onclick="showMainMenu()">BACK</button>
+                
+                <div class="connection-status" id="connectionStatus">
+                    Enter a room code to play with a friend
+                </div>
+            </div>
+            
+            <div id="rulesMenu" style="display: none;">
+                <div style="max-width: 500px; text-align: left; font-size: 14px; line-height: 1.5;">
+                    <h3>HOW TO PLAY:</h3>
+                    <p>• Destroy enemy Core or eliminate all units to win</p>
+                    <p>• Turn-based: Move units, spawn new ones, use abilities</p>
+                    <p>• Energy: Start with 3, gain +2 per turn</p>
+                    <p>• Scout (1E): Fast, weak • Tank (2E): Slow, strong</p>
+                    <p>• Sniper (2E): Long range • Support (1E): Heals allies</p>
+                    <p>• Fog of War hides enemies until scouted</p>
+                </div>
+                <button class="menu-button" onclick="showMainMenu()">BACK</button>
+            </div>
+        </div>
+
+        <div class="left-panel">
+            <div class="status-panel">
+                <h3>PLAYER STATUS</h3>
+                <div>Turn: <span id="currentTurn">Player 1</span></div>
+                <div>Energy: <span id="energyDisplay">3</span></div>
+                <div class="energy-bar">
+                    <div class="energy-fill" id="energyFill" style="width: 60%"></div>
+                </div>
+            </div>
+            
+            <div>
+                <h3>SPAWN UNITS</h3>
+                <button class="unit-button" onclick="selectUnitType('scout')">Scout (1 Energy)</button>
+                <button class="unit-button" onclick="selectUnitType('tank')">Tank (2 Energy)</button>
+                <button class="unit-button" onclick="selectUnitType('sniper')">Sniper (2 Energy)</button>
+                <button class="unit-button" onclick="selectUnitType('support')">Support (1 Energy)</button>
+            </div>
+            
+            <div style="margin-top: 20px;">
+                <button class="menu-button" onclick="endTurn()">END TURN</button>
+                <button class="menu-button" onclick="showMenu()">MENU</button>
+            </div>
+        </div>
+
+        <div class="game-area">
+            <div id="gameBoard" class="game-board"></div>
+        </div>
+
+        <div class="right-panel">
+            <h3>GAME LOG</h3>
+            <div id="gameLog" class="game-log"></div>
+            
+            <div style="margin-top: 20px;">
+                <h4>CONNECTION</h4>
+                <div id="playerCount">Players: 1/2</div>
+                <div id="roomDisplay" style="font-size: 12px; margin-top: 10px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let gameState = {
+            currentPlayer: 1,
+            energy: [0, 3, 3],
+            turn: 1,
+            board: Array(8).fill().map(() => Array(8).fill(null)),
+            units: {},
+            selectedUnit: null,
+            selectedUnitType: null,
+            gameActive: false,
+            fog: Array(8).fill().map(() => Array(8).fill(true)),
+            isOnline: false,
+            roomCode: null,
+            playerId: null,
+            connection: null
+        };
+
+        // Unit types
+        const unitTypes = {
+            scout: { cost: 1, hp: 2, attack: 1, range: 1, movement: 2, symbol: 'S' },
+            tank: { cost: 2, hp: 4, attack: 3, range: 1, movement: 1, symbol: 'T' },
+            sniper: { cost: 2, hp: 2, attack: 2, range: 3, movement: 1, symbol: 'N' },
+            support: { cost: 1, hp: 2, attack: 1, range: 1, movement: 1, symbol: 'H' }
+        };
+
+        // Cheat system (PC only)
+        let cheatSequence = [];
+        const cheatCode = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+        let hoveringCore = false;
+        let cheatActivated = false;
+
+        // Initialize game
+        function initGame() {
+            createBoard();
+            setupInitialUnits();
+            updateUI();
+            
+            // Setup cheat detection (PC only)
+            if (!isMobile()) {
+                document.addEventListener('keydown', handleCheatInput);
+            }
+        }
+
+        function isMobile() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        function createBoard() {
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.dataset.row = row;
+                    tile.dataset.col = col;
+                    
+                    // Set core tiles
+                    if (row === 0 && col === 3) {
+                        tile.classList.add('core-p2');
+                        tile.innerHTML = '◆';
+                    } else if (row === 7 && col === 4) {
+                        tile.classList.add('core-p1');
+                        tile.innerHTML = '◆';
+                        tile.addEventListener('mouseenter', () => hoveringCore = true);
+                        tile.addEventListener('mouseleave', () => hoveringCore = false);
+                    }
+                    
+                    tile.addEventListener('click', handleTileClick);
+                    board.appendChild(tile);
+                }
+            }
+        }
+
+        function setupInitialUnits() {
+            // Player 1 starts with a scout at (6,4)
+            createUnit(6, 4, 'scout', 1);
+            // Player 2 starts with a scout at (1,3)
+            createUnit(1, 3, 'scout', 2);
+            revealArea(6, 4, 1);
+            revealArea(1, 3, 1);
+            updateBoard();
+        }
+
+        function createUnit(row, col, type, player) {
+            const unitId = `${row}-${col}`;
+            gameState.units[unitId] = {
+                type: type,
+                player: player,
+                hp: unitTypes[type].hp,
+                maxHp: unitTypes[type].hp,
+                row: row,
+                col: col,
+                moved: false
+            };
+            gameState.board[row][col] = unitId;
+        }
+
+        function handleTileClick(event) {
+            if (!gameState.gameActive && !gameState.isOnline) return;
+            
+            const row = parseInt(event.target.dataset.row);
+            const col = parseInt(event.target.dataset.col);
+            
+            if (gameState.selectedUnitType) {
+                // Spawning unit
+                spawnUnit(row, col);
+            } else if (gameState.selectedUnit) {
+                // Moving unit
+                moveUnit(row, col);
+            } else {
+                // Selecting unit
+                selectUnit(row, col);
+            }
+        }
+
+        function selectUnit(row, col) {
+            const unitId = gameState.board[row][col];
+            if (unitId && gameState.units[unitId].player === gameState.currentPlayer) {
+                clearSelection();
+                gameState.selectedUnit = unitId;
+                showPossibleMoves(unitId);
+                updateBoard();
+            }
+        }
+
+        function showPossibleMoves(unitId) {
+            const unit = gameState.units[unitId];
+            const movement = unitTypes[unit.type].movement;
+            
+            for (let r = Math.max(0, unit.row - movement); r <= Math.min(7, unit.row + movement); r++) {
+                for (let c = Math.max(0, unit.col - movement); c <= Math.min(7, unit.col + movement); c++) {
+                    const distance = Math.abs(r - unit.row) + Math.abs(c - unit.col);
+                    if (distance <= movement && !gameState.board[r][c]) {
+                        const tile = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                        tile.classList.add('possible-move');
+                    }
+                }
+            }
+        }
+
+        function moveUnit(row, col) {
+            const unit = gameState.units[gameState.selectedUnit];
+            const movement = unitTypes[unit.type].movement;
+            const distance = Math.abs(row - unit.row) + Math.abs(col - unit.col);
+            
+            if (distance <= movement && !gameState.board[row][col]) {
+                // Move unit
+                gameState.board[unit.row][unit.col] = null;
+                gameState.board[row][col] = gameState.selectedUnit;
+                
+                // Update unit position
+                const newId = `${row}-${col}`;
+                gameState.units[newId] = { ...unit, row: row, col: col, moved: true };
+                delete gameState.units[gameState.selectedUnit];
+                gameState.selectedUnit = newId;
+                
+                revealArea(row, col, 1);
+                logAction(`${unitTypes[unit.type].symbol} moved to (${row+1}, ${col+1})`);
+                
+                clearSelection();
+                updateBoard();
+                checkVictory();
+                
+                if (gameState.isOnline) {
+                    sendGameState();
+                }
+            }
+        }
+
+        function spawnUnit(row, col) {
+            const cost = unitTypes[gameState.selectedUnitType].cost;
+            
+            if (gameState.energy[gameState.currentPlayer] >= cost && !gameState.board[row][col]) {
+                // Check if spawning near own core
+                const coreRow = gameState.currentPlayer === 1 ? 7 : 0;
+                const coreCol = gameState.currentPlayer === 1 ? 4 : 3;
+                const distance = Math.abs(row - coreRow) + Math.abs(col - coreCol);
+                
+                if (distance <= 2) {
+                    createUnit(row, col, gameState.selectedUnitType, gameState.currentPlayer);
+                    gameState.energy[gameState.currentPlayer] -= cost;
+                    
+                    revealArea(row, col, 1);
+                    logAction(`Spawned ${gameState.selectedUnitType} at (${row+1}, ${col+1})`);
+                    
+                    gameState.selectedUnitType = null;
+                    updateBoard();
+                    updateUI();
+                    
+                    if (gameState.isOnline) {
+                        sendGameState();
+                    }
+                }
+            }
+        }
+
+        function revealArea(centerRow, centerCol, radius) {
+            for (let r = Math.max(0, centerRow - radius); r <= Math.min(7, centerRow + radius); r++) {
+                for (let c = Math.max(0, centerCol - radius); c <= Math.min(7, centerCol + radius); c++) {
+                    gameState.fog[r][c] = false;
+                }
+            }
+        }
+
+        function clearSelection() {
+            gameState.selectedUnit = null;
+            gameState.selectedUnitType = null;
+            document.querySelectorAll('.tile').forEach(tile => {
+                tile.classList.remove('selected', 'possible-move');
+            });
+        }
+
+        function updateBoard() {
+            const tiles = document.querySelectorAll('.tile');
+            
+            tiles.forEach(tile => {
+                const row = parseInt(tile.dataset.row);
+                const col = parseInt(tile.dataset.col);
+                const unitId = gameState.board[row][col];
+                
+                // Clear previous unit
+                const existingUnit = tile.querySelector('.unit');
+                if (existingUnit) existingUnit.remove();
+                
+                // Add fog
+                if (gameState.fog[row][col] && !cheatActivated) {
+                    tile.classList.add('fog');
+                } else {
+                    tile.classList.remove('fog');
+                }
+                
+                // Add unit if exists and not in fog
+                if (unitId && (!gameState.fog[row][col] || cheatActivated)) {
+                    const unit = gameState.units[unitId];
+                    const unitDiv = document.createElement('div');
+                    unitDiv.className = `unit ${unit.type} p${unit.player}`;
+                    unitDiv.textContent = unitTypes[unit.type].symbol;
+                    
+                    if (unitId === gameState.selectedUnit) {
+                        tile.classList.add('selected');
+                    }
+                    
+                    tile.appendChild(unitDiv);
+                }
+            });
+        }
+
+        function selectUnitType(type) {
+            const cost = unitTypes[type].cost;
+            if (gameState.energy[gameState.currentPlayer] >= cost) {
+                clearSelection();
+                gameState.selectedUnitType = type;
+                logAction(`Selected ${type} for spawning`);
+            }
+        }
+
+        function endTurn() {
+            // Reset unit movement
+            Object.values(gameState.units).forEach(unit => {
+                if (unit.player === gameState.currentPlayer) {
+                    unit.moved = false;
+                }
+            });
+            
+            // Switch player and add energy
+            gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
+            gameState.energy[gameState.currentPlayer] += 2 + (cheatActivated && gameState.currentPlayer === 1 ? 1 : 0);
+            gameState.turn++;
+            
+            clearSelection();
+            updateUI();
+            logAction(`Player ${gameState.currentPlayer}'s turn`);
+            
+            if (gameState.isOnline) {
+                sendGameState();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('currentTurn').textContent = `Player ${gameState.currentPlayer}`;
+            document.getElementById('energyDisplay').textContent = gameState.energy[gameState.currentPlayer];
+            
+            const energyPercent = Math.min(100, (gameState.energy[gameState.currentPlayer] / 10) * 100);
+            document.getElementById('energyFill').style.width = energyPercent + '%';
+            
+            // Update unit buttons
+            document.querySelectorAll('.unit-button').forEach((button, index) => {
+                const types = ['scout', 'tank', 'sniper', 'support'];
+                const cost = unitTypes[types[index]].cost;
+                button.disabled = gameState.energy[gameState.currentPlayer] < cost;
+            });
+        }
+
+        function logAction(message) {
+            const log = document.getElementById('gameLog');
+            const entry = document.createElement('div');
+            entry.textContent = `Turn ${gameState.turn}: ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function checkVictory() {
+            // Check if core is destroyed or all units eliminated
+            const p1Units = Object.values(gameState.units).filter(u => u.player === 1);
+            const p2Units = Object.values(gameState.units).filter(u => u.player === 2);
+            
+            if (p1Units.length === 0) {
+                endGame(2);
+            } else if (p2Units.length === 0) {
+                endGame(1);
+            }
+        }
+
+        function endGame(winner) {
+            gameState.gameActive = false;
+            logAction(`Player ${winner} wins!`);
+            alert(`Player ${winner} wins!`);
+        }
+
+        // Cheat system
+        function handleCheatInput(event) {
+            if (!hoveringCore) {
+                cheatSequence = [];
+                return;
+            }
+            
+            cheatSequence.push(event.code);
+            
+            if (cheatSequence.length > cheatCode.length) {
+                cheatSequence.shift();
+            }
+            
+            if (cheatSequence.length === cheatCode.length && 
+                cheatSequence.every((code, index) => code === cheatCode[index])) {
+                activateCheat();
+                cheatSequence = [];
+            }
+        }
+
+        function activateCheat() {
+            if (cheatActivated || gameState.currentPlayer !== 1) return;
+            
+            cheatActivated = true;
+            
+            // Remove fog of war
+            gameState.fog = Array(8).fill().map(() => Array(8).fill(false));
+            
+            // Spawn free scout
+            let spawned = false;
+            for (let r = 5; r < 8 && !spawned; r++) {
+                for (let c = 0; c < 8 && !spawned; c++) {
+                    if (!gameState.board[r][c]) {
+                        createUnit(r, c, 'scout', 1);
+                        spawned = true;
+                    }
+                }
+            }
+            
+            updateBoard();
+            // Note: No notification to opponent as requested
+        }
+
+        // Multiplayer functions
+        function showMultiplayerMenu() {
+            document.getElementById('multiplayerMenu').style.display = 'block';
+            document.querySelector('.menu-title').style.display = 'none';
+            document.querySelector('button[onclick="showMultiplayerMenu()"]').style.display = 'none';
+            document.querySelector('button[onclick="showRules()"]').style.display = 'none';
+        }
+
+        function showMainMenu() {
+            document.getElementById('multiplayerMenu').style.display = 'none';
+            document.getElementById('rulesMenu').style.display = 'none';
+            document.querySelector('.menu-title').style.display = 'block';
+            document.querySelector('button[onclick="showMultiplayerMenu()"]').style.display = 'block';
+            document.querySelector('button[onclick="showRules()"]').style.display = 'block';
+        }
+
+        function showRules() {
+            document.getElementById('rulesMenu').style.display = 'block';
+            document.querySelector('.menu-title').style.display = 'none';
+            document.querySelector('button[onclick="showMultiplayerMenu()"]').style.display = 'none';
+            document.querySelector('button[onclick="showRules()"]').style.display = 'none';
+        }
+
+        function createRoom() {
+            const roomCode = generateRoomCode();
+            document.getElementById('roomCode').value = roomCode;
+            joinRoom();
+        }
+
+        function generateRoomCode() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        function joinRoom() {
+            const roomCode = document.getElementById('roomCode').value.trim().toUpperCase();
+            if (!roomCode) {
+                alert('Please enter a room code');
+                return;
+            }
+            
+            gameState.roomCode = roomCode;
+            gameState.playerId = Math.random().toString(36).substring(2);
+            gameState.isOnline = true;
+            
+            // Simulate connection (in real implementation, use WebSockets or WebRTC)
+            document.getElementById('connectionStatus').innerHTML = `
+                <div>Room Code: <strong>${roomCode}</strong></div>
+                <div>Share this code with your friend!</div>
+                <div style="font-size: 10px; margin-top: 5px;">
+                    Connection Method: Peer-to-Peer<br>
+                    Status: Waiting for opponent...
+                </div>
+            `;
+            
+            document.getElementById('roomDisplay').textContent = `Room: ${roomCode}`;
+            
+            // Start game immediately for demo
+            setTimeout(() => {
+                startOnlineGame();
+            }, 2000);
+        }
+
+        function startOnlineGame() {
+            gameState.gameActive = true;
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('connectionStatus').textContent = 'Connected! Game starting...';
+            document.getElementById('playerCount').textContent = 'Players: 2/2';
+            
+            initGame();
+            logAction('Online game started!');
+        }
+
+        function sendGameState() {
+            // In real implementation, send to opponent via WebSocket/WebRTC
+            console.log('Sending game state:', gameState);
+        }
+
+        function showMenu() {
+            document.getElementById('menuScreen').style.display = 'flex';
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Game starts in menu
+        });
+    </script>
+</body>
+</html>
